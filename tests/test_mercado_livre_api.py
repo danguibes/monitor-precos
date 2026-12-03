@@ -122,3 +122,23 @@ def test_editar_pelo_formulario_preserva_api_e_pausa():
     cfg = tomllib.loads(preservar(novo, antigo))
     assert cfg["pausado"] is True and cfg["mercado_livre"] == "api" and cfg["regras"]["incluir"] == ["a"]
     assert preservar(novo, 'nome = "x"\n') == novo
+
+
+def test_anuncios_recusados_viram_aviso_e_param_cedo(monkeypatch):
+    """03/12/2026: /products/{id}/items dá 403 desde 24/11 e o coletor devolvia 0 ofertas calado."""
+    pedidos = []
+
+    def recusa(caminho, token=None, form=None, _de_novo=True):
+        pedidos.append(caminho)
+        if caminho.startswith("/products/search"):
+            return 200, {"results": [{"id": "MLB1", "name": "Colchão Emma Queen"},
+                                     {"id": "MLB2", "name": "Colchão Emma Queen 2"}]}
+        return 403, None
+
+    monkeypatch.setattr(ml, "pedir_token", lambda _ml: "t")
+    monkeypatch.setattr(ml, "_pedir", recusa)
+    erros = []
+    prods = [{"modelo": "x", "busca": "emma queen"}, {"modelo": "x", "busca": "emma queen 2"}]
+    assert ml.coletar({"cep": "01310-100"}, prods, "2026-12-03", lambda *a: True, erros, ml={}) == []
+    assert any("HTTP 403, desde 24/11/2026" in e for e in erros)
+    assert sum(p.endswith("/items") for p in pedidos) == 1   # parou no primeiro recusado

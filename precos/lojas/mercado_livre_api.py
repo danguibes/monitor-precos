@@ -13,6 +13,14 @@ no .toml. Anúncio avulso, fora do catálogo, fica de fora — nos outros monito
 o navegador continua. Sem credenciais ou com o token recusado, quem chama volta
 para o navegador.
 
+Desde 24/11/2026 (medido em 03/12/2026), /products/{id}/items dá 403 ao token do
+app em TODO produto, enquanto /products/search segue 200 e /products/{id} responde
+com buy_box_winner nulo: o catálogo vem, o preço não. O coletor devolvia "0 ofertas"
+calado, e nos monitores com `mercado_livre = "ambos"` a última oferta com sku MLB no
+historico.csv é de 23/11. Agora ele para no primeiro 401/403 e põe em `erros` um
+aviso com "HTTP 403, desde 24/11/2026". Nesses monitores o navegador entra logado e
+continua trazendo o Mercado Livre; num `"api"` puro, o ML fica sem ofertas.
+
 Credenciais em local.toml, [mercadolivre] client_id e client_secret (fora do git).
 O token do app vem com escopo de escrita na conta: nunca é gravado nem impresso.
 """
@@ -106,7 +114,7 @@ def coletar(cfg, produtos, data, filtro, erros, ml=None, max_produtos=10, max_an
             vendedores[seller_id] = (u or {}).get("nickname", "") if st == 200 and isinstance(u, dict) else ""
         return vendedores[seller_id]
 
-    ofertas, sem_frete = [], 0
+    ofertas, sem_frete, recusados = [], 0, 0
     for prod in produtos:
         st, cat = _pedir("/products/search?status=active&site_id=MLB&limit=50&q="
                          + urllib.parse.quote(prod["busca"]), token)
@@ -118,6 +126,12 @@ def coletar(cfg, produtos, data, filtro, erros, ml=None, max_produtos=10, max_an
         cands = [p for p in cat.get("results") or [] if p.get("name") and filtro(p["name"], prod)]
         for p in cands[:max_produtos]:
             st, its = _pedir(f"/products/{p['id']}/items", token)
+            if st in (401, 403):
+                # Desde 24/11/2026 o app leva 403 aqui em todo produto (medido em 03/12; este monitor
+                # passou 9 dias com "0 ofertas" sem aviso nenhum). Basta um para saber: os outros
+                # dariam o mesmo, e cada pedido a mais é acesso à toa.
+                recusados += 1
+                break
             if st != 200 or not isinstance(its, dict):
                 continue  # 404 "No winners found": produto sem anúncio vendendo agora
             novos = sorted((i for i in its.get("results") or []
@@ -131,6 +145,11 @@ def coletar(cfg, produtos, data, filtro, erros, ml=None, max_produtos=10, max_an
                 ofertas.append(oferta(LOJA, prod["modelo"], p["name"], vendedor(i.get("seller_id")),
                                       float(i["price"]), float(i["price"]), frete, prazo,
                                       link_do_anuncio(i["item_id"]), data, sku=i["item_id"]))
+        if recusados:
+            break
+    if recusados:
+        erros.append("Mercado Livre (API): a API recusa os anúncios dos produtos (HTTP 403, desde 24/11/2026); "
+                     "o catálogo responde, o preço não. Sem ofertas do Mercado Livre por ela.")
     if sem_frete:
         erros.append(f"Mercado Livre (API): {sem_frete} anúncio(s) sem frete para o CEP")
     return ofertas
