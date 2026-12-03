@@ -96,7 +96,10 @@ def ler_caixa(t: str):
     return cartao, (mv.group(1).strip() if mv else None), prazo, gratis
 
 
-def coletar(page, cfg, produtos, data, filtros, erros, max_por_modelo=4):
+def coletar(page, cfg, produtos, data, filtros, erros, max_por_modelo=10):
+    # Era 4. Subiu para 10 em 03/12/2026, quando a API passou a recusar os anúncios (403 desde 24/11):
+    # ela consultava até 10 produtos por busca, e o 5º da busca do Guldi (Macio D30 casal) ficava de fora
+    # só por este teto. Cada produto a mais é uma página aberta (~3 s) e um acesso a mais ao ML.
     ofertas = []
     for prod in produtos:
         termo = re.sub(r"\s+", "-", prod["busca"].strip().lower())
