@@ -138,7 +138,8 @@ No **modo acompanhado** cada item de `produtos` tem `busca` (o termo) e `padrao`
 ## Lojas
 
 **Mercado Livre pela API oficial, nos monitores de marca.** Com `mercado_livre =
-"ambos"` no toml (hoje: freezer e os quatro colchões), o catálogo do Mercado Livre
+"ambos"` no toml (hoje: o freezer; os quatro colchões saíram em 04/12/2026 para o Homobonus,
+`C:\Claude\homobonus`, que os acompanha por marca, linha e tamanho), o catálogo do Mercado Livre
 vem também pela API — sem navegador, sem login, sem captcha —, além do navegador;
 `"api"` usa só a API. Medido em 01/11 com o app próprio (credenciais em
 `[mercadolivre]` do `local.toml`; `ferramentas/sonda_api_meli.py` repete a medição):
